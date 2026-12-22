@@ -10,13 +10,16 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { THEME } from './src/constants/cantilever';
 import { BoxProvider, useBox } from './src/state/BoxContext';
+import { PracticeProvider, usePractice } from './src/state/PracticeContext';
 import { BoxScreen } from './src/screens/BoxScreen';
 import { ArchiveScreen } from './src/screens/ArchiveScreen';
+import { PracticeScreen } from './src/screens/PracticeScreen';
 
-type AppTab = 'box' | 'archive';
+type AppTab = 'box' | 'archive' | 'practice';
 
 function MainApp() {
   const { state, isLoaded } = useBox();
+  const { isLoaded: isPracticeLoaded } = usePractice();
   const [activeTab, setActiveTab] = useState<AppTab>('box');
 
   const occupiedCount = Object.values(state.slots).filter(Boolean).length;
@@ -30,7 +33,9 @@ function MainApp() {
         <View>
           <Text style={styles.appTitle}>Cantilever Commander</Text>
           <Text style={styles.appSubtitle}>
-            HS-AFM Tip Box • {occupiedCount}/24 slots occupied
+            {activeTab === 'practice'
+              ? 'Practice Mode • 25-Tip Transfer Trainer'
+              : `HS-AFM Tip Box • ${occupiedCount}/24 slots occupied`}
           </Text>
         </View>
       </View>
@@ -48,7 +53,7 @@ function MainApp() {
                 activeTab === 'box' && styles.navTabTextActive,
               ]}
             >
-              4×6 Tip Box
+              4×6 Box
             </Text>
           </Pressable>
           <Pressable
@@ -61,21 +66,36 @@ function MainApp() {
                 activeTab === 'archive' && styles.navTabTextActive,
               ]}
             >
-              Broken Archive ({state.archive.length})
+              Archive ({state.archive.length})
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setActiveTab('practice')}
+            style={[styles.navTab, activeTab === 'practice' && styles.navTabActive]}
+          >
+            <Text
+              style={[
+                styles.navTabText,
+                activeTab === 'practice' && styles.navTabTextActive,
+              ]}
+            >
+              Practice
             </Text>
           </Pressable>
         </View>
       </View>
 
       {/* Body */}
-      {!isLoaded ? (
+      {!isLoaded || !isPracticeLoaded ? (
         <View style={styles.loader}>
           <ActivityIndicator size="large" color="#3B82F6" />
         </View>
       ) : activeTab === 'box' ? (
         <BoxScreen />
-      ) : (
+      ) : activeTab === 'archive' ? (
         <ArchiveScreen />
+      ) : (
+        <PracticeScreen />
       )}
     </SafeAreaView>
   );
@@ -85,7 +105,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <BoxProvider>
-        <MainApp />
+        <PracticeProvider>
+          <MainApp />
+        </PracticeProvider>
       </BoxProvider>
     </SafeAreaProvider>
   );
