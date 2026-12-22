@@ -294,3 +294,46 @@ export function markTipBroken(
     history: [entry, ...tip.history],
   };
 }
+
+export function updateArchivedBrokenComment(
+  tip: CantileverTip,
+  newComment: string
+): CantileverTip {
+  if (!tip.brokenTraits) return tip;
+  const trimmed = newComment.trim();
+  if (!trimmed || trimmed === tip.brokenTraits.comment) return tip;
+  const now = new Date().toISOString();
+  const entry = makeHistory(
+    'broken_comment_edited',
+    'Updated breakage comment',
+    trimmed
+  );
+  return {
+    ...tip,
+    updatedAt: now,
+    brokenTraits: {
+      ...tip.brokenTraits,
+      comment: trimmed,
+    },
+    history: [entry, ...tip.history],
+  };
+}
+
+export function restoreArchivedTip(tip: CantileverTip): CantileverTip {
+  const now = new Date().toISOString();
+  const restoredCondition = tip.formedTraits ? 'formed' : 'empty';
+  const entry = makeHistory(
+    'restored',
+    `Restored from Broken Archive to slot ${tip.slotId} (${
+      restoredCondition === 'formed' ? 'Formed / EBD' : 'Empty / No EBD'
+    })`
+  );
+  const { brokenTraits: _removed, ...rest } = tip;
+  return {
+    ...rest,
+    condition: restoredCondition,
+    inUse: false,
+    updatedAt: now,
+    history: [entry, ...tip.history],
+  };
+}

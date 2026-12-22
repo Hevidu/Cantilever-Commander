@@ -14,8 +14,10 @@ import {
   markTipBroken,
   markTipFormed,
   removeTipImage,
+  restoreArchivedTip,
   setTipInUse,
   setTipOsmiumCoated,
+  updateArchivedBrokenComment,
   updateFormedTraits,
 } from './boxActions';
 
@@ -61,6 +63,10 @@ interface BoxContextValue {
     params: { reasonCategory: BrokenReasonKey; reason: string; comment: string }
   ) => void;
   removeTipFromSlot: (slotId: SlotId) => void;
+  updateArchiveComment: (tipId: string, comment: string) => void;
+  addArchiveNote: (tipId: string, comment: string) => void;
+  deleteArchivedTip: (tipId: string) => void;
+  restoreArchivedTipToBox: (tipId: string) => boolean;
 }
 
 const BoxContext = createContext<BoxContextValue | null>(null);
@@ -283,6 +289,63 @@ export function BoxProvider({ children }: { children: React.ReactNode }) {
     [commit]
   );
 
+  const updateArchiveComment = useCallback(
+    (tipId: string, comment: string) => {
+      commit((prev) => ({
+        ...prev,
+        archive: prev.archive.map((t) =>
+          t.id === tipId ? updateArchivedBrokenComment(t, comment) : t
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const addArchiveNote = useCallback(
+    (tipId: string, comment: string) => {
+      commit((prev) => ({
+        ...prev,
+        archive: prev.archive.map((t) =>
+          t.id === tipId ? addTipComment(t, comment) : t
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const deleteArchivedTip = useCallback(
+    (tipId: string) => {
+      commit((prev) => ({
+        ...prev,
+        archive: prev.archive.filter((t) => t.id !== tipId),
+      }));
+    },
+    [commit]
+  );
+
+  const restoreArchivedTipToBox = useCallback(
+    (tipId: string): boolean => {
+      const target = state.archive.find((t) => t.id === tipId);
+      if (!target || state.slots[target.slotId] !== null) {
+        return false;
+      }
+      commit((prev) => {
+        const found = prev.archive.find((t) => t.id === tipId);
+        if (!found || prev.slots[found.slotId] !== null) return prev;
+        const restored = restoreArchivedTip(found);
+        return {
+          slots: {
+            ...prev.slots,
+            [found.slotId]: restored,
+          },
+          archive: prev.archive.filter((t) => t.id !== tipId),
+        };
+      });
+      return true;
+    },
+    [commit, state.archive, state.slots]
+  );
+
   return (
     <BoxContext.Provider
       value={{
@@ -301,6 +364,10 @@ export function BoxProvider({ children }: { children: React.ReactNode }) {
         addComment,
         breakAndArchiveTip,
         removeTipFromSlot,
+        updateArchiveComment,
+        addArchiveNote,
+        deleteArchivedTip,
+        restoreArchivedTipToBox,
       }}
     >
       {children}

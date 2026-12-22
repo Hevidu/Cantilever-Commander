@@ -48,6 +48,10 @@ interface TipDetailModalProps {
     comment: string;
   }) => void;
   onRemoveFromSlot?: () => void;
+  onUpdateBrokenComment?: (comment: string) => void;
+  canRestoreToBox?: boolean;
+  onRestoreToBox?: () => void;
+  onDeleteArchived?: () => void;
 }
 
 export function TipDetailModal({
@@ -64,6 +68,10 @@ export function TipDetailModal({
   onAddComment,
   onMarkBroken,
   onRemoveFromSlot,
+  onUpdateBrokenComment,
+  canRestoreToBox = false,
+  onRestoreToBox,
+  onDeleteArchived,
 }: TipDetailModalProps) {
   const [showFormPanel, setShowFormPanel] = useState(false);
   const [formQuality, setFormQuality] = useState(5);
@@ -72,6 +80,8 @@ export function TipDetailModal({
 
   const [editDepDate, setEditDepDate] = useState('');
   const [newComment, setNewComment] = useState('');
+  const [editingBrokenComment, setEditingBrokenComment] = useState(false);
+  const [brokenCommentDraft, setBrokenCommentDraft] = useState('');
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<TipImage | null>(null);
 
@@ -83,10 +93,12 @@ export function TipDetailModal({
       setFormComment('');
       setEditDepDate(tip.formedTraits?.depositionDate ?? tip.emptyTraits.stockDate);
       setNewComment('');
+      setEditingBrokenComment(false);
+      setBrokenCommentDraft(tip.brokenTraits?.comment ?? '');
       setBrokenModalOpen(false);
       setPreviewImage(null);
     }
-  }, [tip?.id, tip?.condition, tip?.formedTraits?.depositionDate, visible]);
+  }, [tip?.id, tip?.condition, tip?.formedTraits?.depositionDate, tip?.brokenTraits?.comment, visible]);
 
   if (!tip) return null;
 
@@ -131,6 +143,38 @@ export function TipDetailModal({
           style: 'destructive',
           onPress: () => {
             onRemoveFromSlot();
+            onClose();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteArchived = () => {
+    if (!onDeleteArchived) return;
+    if (Platform.OS === 'web') {
+      const confirmed =
+        typeof window !== 'undefined'
+          ? window.confirm(
+              `Permanently remove ${tip.type} (Slot ${tip.slotId}) from the Broken Archive?`
+            )
+          : true;
+      if (confirmed) {
+        onDeleteArchived();
+        onClose();
+      }
+      return;
+    }
+    Alert.alert(
+      'Delete Archived Tip?',
+      `Permanently remove ${tip.type} (Slot ${tip.slotId}) from the Broken Archive? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            onDeleteArchived();
             onClose();
           },
         },
@@ -213,14 +257,65 @@ export function TipDetailModal({
             {/* Broken Info Card (Archive) */}
             {tip.condition === 'broken' && tip.brokenTraits && (
               <View style={[styles.card, styles.brokenCard]}>
-                <Text style={styles.brokenTitle}>Broken Record</Text>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.brokenTitle}>Broken Record</Text>
+                  {onUpdateBrokenComment && !editingBrokenComment && (
+                    <Pressable
+                      onPress={() => {
+                        setBrokenCommentDraft(tip.brokenTraits?.comment ?? '');
+                        setEditingBrokenComment(true);
+                      }}
+                      style={styles.editCommentBtn}
+                    >
+                      <Text style={styles.editCommentBtnText}>Edit Comment</Text>
+                    </Pressable>
+                  )}
+                </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Reason</Text>
                   <Text style={styles.brokenValue}>{tip.brokenTraits.reason}</Text>
                 </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Comment</Text>
-                  <Text style={styles.metaValue}>{tip.brokenTraits.comment}</Text>
+                  {editingBrokenComment && onUpdateBrokenComment ? (
+                    <View style={{ marginTop: 6, gap: 8 }}>
+                      <TextInput
+                        value={brokenCommentDraft}
+                        onChangeText={setBrokenCommentDraft}
+                        placeholder="Update breakage comment..."
+                        placeholderTextColor={THEME.textMuted}
+                        multiline
+                        style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+                      />
+                      <View style={styles.inlineActions}>
+                        <Pressable
+                          onPress={() => {
+                            setEditingBrokenComment(false);
+                            setBrokenCommentDraft(tip.brokenTraits?.comment ?? '');
+                          }}
+                          style={styles.secondaryBtn}
+                        >
+                          <Text style={styles.secondaryBtnText}>Cancel</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={!brokenCommentDraft.trim()}
+                          onPress={() => {
+                            if (!brokenCommentDraft.trim()) return;
+                            onUpdateBrokenComment(brokenCommentDraft.trim());
+                            setEditingBrokenComment(false);
+                          }}
+                          style={[
+                            styles.addNoteBtn,
+                            !brokenCommentDraft.trim() && { opacity: 0.4 },
+                          ]}
+                        >
+                          <Text style={styles.addNoteBtnText}>Save</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : (
+                    <Text style={styles.metaValue}>{tip.brokenTraits.comment}</Text>
+                  )}
                 </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Archived</Text>
@@ -355,7 +450,39 @@ export function TipDetailModal({
                   <View style={styles.qualityGrid}>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => {
                       const active = tip.formedTraits?.qualityFactor === q;
-                      return (
+                      const handleDeleteArchived = () => {
+    if (!onDeleteArchived) return;
+    if (Platform.OS === 'web') {
+      const confirmed =
+        typeof window !== 'undefined'
+          ? window.confirm(
+              `Permanently remove ${tip.type} (Slot ${tip.slotId}) from the Broken Archive?`
+            )
+          : true;
+      if (confirmed) {
+        onDeleteArchived();
+        onClose();
+      }
+      return;
+    }
+    Alert.alert(
+      'Delete Archived Tip?',
+      `Permanently remove ${tip.type} (Slot ${tip.slotId}) from the Broken Archive? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            onDeleteArchived();
+            onClose();
+          },
+        },
+      ]
+    );
+  };
+
+  return (
                         <Pressable
                           key={q}
                           onPress={() => onUpdateFormed({ qualityFactor: q })}
@@ -482,9 +609,11 @@ export function TipDetailModal({
             )}
 
             {/* Add Comment */}
-            {!readOnly && tip.condition !== 'broken' && onAddComment && (
+            {onAddComment && (
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Add Comment</Text>
+                <Text style={styles.cardTitle}>
+                  {tip.condition === 'broken' ? 'Add Follow-Up Note' : 'Add Comment'}
+                </Text>
                 <View style={styles.commentRow}>
                   <TextInput
                     value={newComment}
@@ -531,6 +660,42 @@ export function TipDetailModal({
                 </View>
               ))}
             </View>
+
+            {/* Archive Actions (Restore / Delete) */}
+            {tip.condition === 'broken' && (onRestoreToBox || onDeleteArchived) && (
+              <View style={styles.dangerRow}>
+                {onRestoreToBox && (
+                  <Pressable
+                    disabled={!canRestoreToBox}
+                    onPress={() => {
+                      if (!canRestoreToBox) return;
+                      onRestoreToBox();
+                      onClose();
+                    }}
+                    style={[
+                      styles.restoreBtn,
+                      !canRestoreToBox && { opacity: 0.45 },
+                    ]}
+                  >
+                    <Text style={styles.restoreBtnText}>
+                      {canRestoreToBox
+                        ? `Restore to Slot ${tip.slotId}`
+                        : `Slot ${tip.slotId} Occupied (Cannot Restore)`}
+                    </Text>
+                  </Pressable>
+                )}
+                {onDeleteArchived && (
+                  <Pressable
+                    onPress={handleDeleteArchived}
+                    style={styles.brokenBtn}
+                  >
+                    <Text style={styles.brokenBtnText}>
+                      Delete from Archive
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
 
             {/* Danger Actions */}
             {!readOnly && tip.condition !== 'broken' && (
@@ -715,6 +880,32 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     marginBottom: 8,
+  },
+  editCommentBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 7,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(252, 165, 165, 0.35)',
+  },
+  editCommentBtnText: {
+    color: '#FECACA',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  restoreBtn: {
+    backgroundColor: '#1E3A5F',
+    borderWidth: 1,
+    borderColor: '#3B82F6',
+    paddingVertical: 12,
+    borderRadius: 11,
+    alignItems: 'center',
+  },
+  restoreBtnText: {
+    color: '#BFDBFE',
+    fontSize: 14,
+    fontWeight: '800',
   },
   brokenValue: {
     color: '#FECACA',

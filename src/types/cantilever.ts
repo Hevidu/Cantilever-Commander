@@ -25,7 +25,9 @@ export type HistoryEventType =
   | 'in_use_started'
   | 'in_use_ended'
   | 'comment'
-  | 'broken';
+  | 'broken'
+  | 'broken_comment_edited'
+  | 'restored';
 
 export interface HistoryEntry {
   id: string;

@@ -14,9 +14,21 @@ import { CantileverIcon } from '../components/CantileverIcon';
 import { TipDetailModal } from '../components/TipDetailModal';
 
 export function ArchiveScreen() {
-  const { state } = useBox();
+  const {
+    state,
+    updateArchiveComment,
+    addArchiveNote,
+    deleteArchivedTip,
+    restoreArchivedTipToBox,
+  } = useBox();
   const { width } = useWindowDimensions();
-  const [selectedTip, setSelectedTip] = useState<CantileverTip | null>(null);
+  const [selectedTipId, setSelectedTipId] = useState<string | null>(null);
+
+  const selectedTip: CantileverTip | null = selectedTipId
+    ? state.archive.find((t) => t.id === selectedTipId) ?? null
+    : null;
+  const canRestoreSelected =
+    selectedTip !== null && state.slots[selectedTip.slotId] === null;
 
   // Responsive multi-column grid: 4 cols on phone, up to 8 on tablet/desktop
   const containerWidth = Math.min(width - 24, 720);
@@ -65,7 +77,7 @@ export function ArchiveScreen() {
           columnWrapperStyle={{ gap }}
           renderItem={({ item }) => (
             <Pressable
-              onPress={() => setSelectedTip(item)}
+              onPress={() => setSelectedTipId(item.id)}
               style={({ pressed }) => [
                 styles.archiveCell,
                 { width: itemWidth },
@@ -99,7 +111,20 @@ export function ArchiveScreen() {
         tip={selectedTip}
         visible={selectedTip !== null}
         readOnly
-        onClose={() => setSelectedTip(null)}
+        onClose={() => setSelectedTipId(null)}
+        onUpdateBrokenComment={(comment) => {
+          if (selectedTip) updateArchiveComment(selectedTip.id, comment);
+        }}
+        onAddComment={(comment) => {
+          if (selectedTip) addArchiveNote(selectedTip.id, comment);
+        }}
+        canRestoreToBox={canRestoreSelected}
+        onRestoreToBox={() => {
+          if (selectedTip) restoreArchivedTipToBox(selectedTip.id);
+        }}
+        onDeleteArchived={() => {
+          if (selectedTip) deleteArchivedTip(selectedTip.id);
+        }}
       />
     </View>
   );
