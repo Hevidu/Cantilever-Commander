@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -66,14 +68,22 @@ export function EditLiveRunModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.card}>
           <Text style={styles.title}>Edit Live Run Details</Text>
           <Text style={styles.subtitle}>
             Adjust numbers, target, time, or direction at any stage of your run.
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>Attempt #</Text>
@@ -195,7 +205,7 @@ export function EditLiveRunModal({
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

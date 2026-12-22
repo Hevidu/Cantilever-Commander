@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -52,9 +55,18 @@ export function PracticeFinishModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeepPracticing}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.card}>
-          <Text style={styles.title}>Finish &amp; Save Run?</Text>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <Text style={styles.title}>Finish &amp; Save Run?</Text>
           <Text style={styles.subtitle}>
             Attempt #{attemptNumber} • {cfg.label} • {date} {time}
           </Text>
@@ -120,8 +132,9 @@ export function PracticeFinishModal({
               </Pressable>
             )}
           </View>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -137,6 +150,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '90%',
     backgroundColor: THEME.surface,
     borderRadius: 18,
     borderWidth: 1,

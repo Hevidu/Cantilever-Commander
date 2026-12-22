@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -102,14 +104,22 @@ export function PracticeMistakeModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.card}>
           <Text style={styles.title}>Log Mistake</Text>
           <Text style={styles.subtitle}>
             Slot #{parsedSlot} ({getSlotCoordinateLabel(parsedSlot)}) • Operation #{parsedOp}
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
             {/* Slot & Op # */}
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
@@ -244,7 +254,7 @@ export function PracticeMistakeModal({
             </View>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

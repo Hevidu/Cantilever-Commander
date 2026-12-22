@@ -15,12 +15,14 @@ import { PracticeRun } from '../types/practice';
 import { computeSingleRunMetrics } from '../constants/practice';
 import { THEME } from '../constants/cantilever';
 
-type RangeWindow = '5' | '15' | 'all';
+export type RangeWindow = '5' | '15' | 'all';
 type ChartMetric = 'totalOps' | 'avgPerMistake';
 type SlideTheme = 'light' | 'dark';
 
 interface PracticeHistoryChartProps {
   runs: PracticeRun[];
+  range?: RangeWindow;
+  onChangeRange?: (next: RangeWindow) => void;
   stationLabel?: string;
   avgOpsBeforeMistake?: number | null;
   longestCleanStreak?: number;
@@ -38,13 +40,23 @@ function escapeXml(str: string): string {
 
 export function PracticeHistoryChart({
   runs,
+  range: controlledRange,
+  onChangeRange,
   stationLabel = 'Practice',
   avgOpsBeforeMistake = null,
   longestCleanStreak = 0,
   goalLineValue,
 }: PracticeHistoryChartProps) {
   const { width: windowWidth } = useWindowDimensions();
-  const [range, setRange] = useState<RangeWindow>('5');
+  const [internalRange, setInternalRange] = useState<RangeWindow>('5');
+  const range = controlledRange ?? internalRange;
+  const setRange = (next: RangeWindow) => {
+    if (onChangeRange) {
+      onChangeRange(next);
+    } else {
+      setInternalRange(next);
+    }
+  };
   const [metric, setMetric] = useState<ChartMetric>('totalOps');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [slideTheme, setSlideTheme] = useState<SlideTheme>('light');
@@ -90,7 +102,21 @@ export function PracticeHistoryChart({
     return Math.round(computeSingleRunMetrics(r).avgOpsPerMistake * 10) / 10;
   });
 
-  const rawMax = Math.max(50, goalLineValue ?? 0, ...values);
+  // Current average for the toggled window (Last 5 / Last 15 / All) & active metric
+  const windowLabel =
+    range === '5' ? 'Last 5' : range === '15' ? 'Last 15' : 'All Time';
+  const activeChartAverage: number | null = useMemo(() => {
+    if (visibleRuns.length === 0) return null;
+    if (metric === 'avgPerMistake') {
+      return avgOpsBeforeMistake !== null
+        ? Math.round(avgOpsBeforeMistake * 10) / 10
+        : null;
+    }
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    return Math.round((sum / values.length) * 10) / 10;
+  }, [visibleRuns.length, metric, avgOpsBeforeMistake, values]);
+
+  const rawMax = Math.max(50, goalLineValue ?? 0, activeChartAverage ?? 0, ...values);
   const yMax = Math.ceil(rawMax / 20) * 20;
   const yTicks = [0, Math.round(yMax / 2), yMax];
 
@@ -107,10 +133,14 @@ export function PracticeHistoryChart({
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(' ');
 
   const metricLabel = metric === 'totalOps' ? 'Total Operations' : 'Avg Ops / Mistake';
-  const slideTitle = `${stationLabel} — ${metricLabel}`;
+  const slideTitle = `${stationLabel} — ${metricLabel} (${windowLabel})`;
   const slideSubtitleParts: string[] = [];
-  if (avgOpsBeforeMistake !== null) {
-    slideSubtitleParts.push(`Avg: ${avgOpsBeforeMistake.toFixed(1)} ops/mistake`);
+  if (activeChartAverage !== null) {
+    slideSubtitleParts.push(
+      `${windowLabel} Avg: ${activeChartAverage.toFixed(1)} ${
+        metric === 'totalOps' ? 'ops/run' : 'ops/mistake'
+      }`
+    );
   }
   if (longestCleanStreak > 0) {
     slideSubtitleParts.push(`Best Streak: ${longestCleanStreak}`);
@@ -168,6 +198,15 @@ export function PracticeHistoryChart({
         `
         : '';
 
+    const avgColor = isLight ? '#7C3AED' : '#C084FC';
+    const avgSvg =
+      activeChartAverage !== null && activeChartAverage > 0
+        ? `
+          <line x1="${eLeft}" y1="${eGetY(activeChartAverage)}" x2="${expW - eRight}" y2="${eGetY(activeChartAverage)}" stroke="${avgColor}" stroke-width="2" stroke-dasharray="4,4"/>
+          <text x="${eLeft + 6}" y="${Math.max(eTop + 14, eGetY(activeChartAverage) - 7)}" fill="${avgColor}" font-size="13" font-weight="700" text-anchor="start">${escapeXml(windowLabel)} Avg: ${activeChartAverage.toFixed(1)}</text>
+        `
+        : '';
+
     const expPts = visibleRuns.map((run, idx) => {
       const x = eLeft + idx * eSlotW + eSlotW / 2;
       const val = values[idx];
@@ -212,6 +251,7 @@ export function PracticeHistoryChart({
   <text x="20" y="${eTop + ePlotH / 2}" fill="${axisColor}" font-size="13" font-weight="700" text-anchor="middle" transform="rotate(-90 20 ${eTop + ePlotH / 2})">${escapeXml(metricLabel)}</text>
   ${gridSvg}
   ${goalSvg}
+  ${avgSvg}
   ${barsSvg}
   ${polySvg}
   ${dotsSvg}
@@ -298,7 +338,12 @@ export function PracticeHistoryChart({
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Run History Graph</Text>
           <Text style={styles.subtitle}>
-            X: Attempts (min 5) • Y: {metric === 'totalOps' ? 'Total Ops' : 'Avg Ops / Mistake'}
+            {windowLabel}
+            {activeChartAverage !== null
+              ? ` • Avg: ${activeChartAverage.toFixed(1)}`
+              : ''}
+            {' • Y: '}
+            {metric === 'totalOps' ? 'Total Ops' : 'Avg Ops / Mistake'}
           </Text>
         </View>
 
@@ -412,6 +457,31 @@ export function PracticeHistoryChart({
                   textAnchor="end"
                 >
                   Goal {goalLineValue}
+                </SvgText>
+              </>
+            )}
+
+            {activeChartAverage !== null && activeChartAverage > 0 && (
+              <>
+                <Line
+                  x1={padLeft}
+                  y1={getY(activeChartAverage)}
+                  x2={svgWidth - padRight}
+                  y2={getY(activeChartAverage)}
+                  stroke="#C084FC"
+                  strokeOpacity={0.85}
+                  strokeWidth={1.4}
+                  strokeDasharray="3,3"
+                />
+                <SvgText
+                  x={padLeft + 4}
+                  y={Math.max(12, getY(activeChartAverage) - 4)}
+                  fill="#D8B4FE"
+                  fontSize={9}
+                  fontWeight="700"
+                  textAnchor="start"
+                >
+                  {windowLabel} Avg {activeChartAverage.toFixed(1)}
                 </SvgText>
               </>
             )}
@@ -658,6 +728,30 @@ export function PracticeHistoryChart({
                         </SvgText>
                       </>
                     )}
+
+                  {activeChartAverage !== null && activeChartAverage > 0 && (
+                    <>
+                      <Line
+                        x1={padLeft}
+                        y1={getY(activeChartAverage)}
+                        x2={svgWidth - padRight}
+                        y2={getY(activeChartAverage)}
+                        stroke={isLightSlide ? '#7C3AED' : '#C084FC'}
+                        strokeWidth={1.5}
+                        strokeDasharray="3,3"
+                      />
+                      <SvgText
+                        x={padLeft + 4}
+                        y={Math.max(12, getY(activeChartAverage) - 5)}
+                        fill={isLightSlide ? '#7C3AED' : '#D8B4FE'}
+                        fontSize={10}
+                        fontWeight="700"
+                        textAnchor="start"
+                      >
+                        {windowLabel} Avg {activeChartAverage.toFixed(1)}
+                      </SvgText>
+                    </>
+                  )}
 
                   {points.map((p) => {
                     const barH = Math.max(2, padTop + plotHeight - p.y);

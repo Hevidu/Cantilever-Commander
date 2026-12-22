@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -180,7 +181,11 @@ export function ManualRunModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>
@@ -195,6 +200,8 @@ export function ManualRunModal({
             style={{ flexGrow: 0 }}
             contentContainerStyle={styles.body}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             {/* Station */}
             <Text style={styles.label}>Station</Text>
@@ -522,7 +529,7 @@ export function ManualRunModal({
             </View>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

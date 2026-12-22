@@ -17,7 +17,7 @@ import {
 } from '../constants/practice';
 import { THEME } from '../constants/cantilever';
 import { exportPracticeData } from '../storage/practiceStorage';
-import { PracticeHistoryChart } from './PracticeHistoryChart';
+import { PracticeHistoryChart, RangeWindow } from './PracticeHistoryChart';
 
 type StationFilter = PracticeStation | 'all';
 
@@ -33,6 +33,7 @@ export function PracticeStatsView({
   onEditRun,
 }: PracticeStatsViewProps) {
   const [filter, setFilter] = useState<StationFilter>('glass_stage');
+  const [range, setRange] = useState<RangeWindow>('5');
   const [exportStatus, setExportStatus] = useState<string | null>(null);
 
   const filteredRuns = useMemo(() => {
@@ -40,10 +41,26 @@ export function PracticeStatsView({
     return runs.filter((r) => r.station === filter);
   }, [runs, filter]);
 
+  // Slice to the active window (Last 5, Last 15, or All) using chronological order
+  const windowedRuns = useMemo(() => {
+    const chronological = [...filteredRuns].sort((a, b) => {
+      if (a.attemptNumber !== b.attemptNumber) {
+        return a.attemptNumber - b.attemptNumber;
+      }
+      return `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
+    });
+    if (range === '5') return chronological.slice(-5);
+    if (range === '15') return chronological.slice(-15);
+    return chronological;
+  }, [filteredRuns, range]);
+
   const stats = useMemo(
-    () => computeStationStats(runs, filter),
-    [runs, filter]
+    () => computeStationStats(windowedRuns, filter),
+    [windowedRuns, filter]
   );
+
+  const windowLabel =
+    range === '5' ? 'Last 5' : range === '15' ? 'Last 15' : 'All Time';
 
   const goalPct =
     stats.goalAvgInARow && stats.avgOpsBeforeMistake !== null
@@ -149,12 +166,40 @@ export function PracticeStatsView({
         </Pressable>
       </View>
 
+      {/* Window Toggle: Last 5 | Last 15 | All Time (syncs stats + graph) */}
+      <View style={styles.windowBar}>
+        <Text style={styles.windowBarLabel}>Average Window:</Text>
+        <View style={styles.windowPills}>
+          {(['5', '15', 'all'] as RangeWindow[]).map((w) => {
+            const active = range === w;
+            const label =
+              w === 'all' ? `All (${filteredRuns.length})` : `Last ${w}`;
+            return (
+              <Pressable
+                key={w}
+                onPress={() => setRange(w)}
+                style={[styles.windowPill, active && styles.windowPillActive]}
+              >
+                <Text
+                  style={[
+                    styles.windowPillText,
+                    active && styles.windowPillTextActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Per-Station Mastery Goal Progress Card */}
       {stats.goalAvgInARow !== null && (
         <View style={styles.goalCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.goalTitle}>
-              Goal: {stats.goalAvgInARow} in a row avg
+              Goal: {stats.goalAvgInARow} avg ({windowLabel})
             </Text>
             <Text style={styles.goalValue}>
               {stats.avgOpsBeforeMistake !== null
@@ -184,7 +229,7 @@ export function PracticeStatsView({
       {/* Core KPI Cards */}
       <View style={styles.kpiGrid}>
         <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Avg Ops / Mistake</Text>
+          <Text style={styles.kpiLabel}>Avg Ops / Mistake ({windowLabel})</Text>
           <Text style={[styles.kpiValue, { color: '#4ADE80' }]}>
             {stats.avgOpsBeforeMistake !== null
               ? stats.totalMistakes === 0
@@ -236,9 +281,11 @@ export function PracticeStatsView({
         </View>
       </View>
 
-      {/* Run History Graph (Last 5 / Last 15 / All) */}
+      {/* Run History Graph (synced with Last 5 / Last 15 / All window) */}
       <PracticeHistoryChart
         runs={filteredRuns}
+        range={range}
+        onChangeRange={setRange}
         stationLabel={
           filter === 'all' ? 'All Stations' : STATION_CONFIG[filter].label
         }
@@ -463,6 +510,50 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   filterPillTextActive: {
+    color: '#7DD3FC',
+  },
+  windowBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#131820',
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 8,
+  },
+  windowBarLabel: {
+    color: THEME.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  windowPills: {
+    flexDirection: 'row',
+    gap: 4,
+    backgroundColor: '#090C10',
+    borderRadius: 8,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  windowPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  windowPillActive: {
+    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+  },
+  windowPillText: {
+    color: THEME.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  windowPillTextActive: {
     color: '#7DD3FC',
   },
   goalCard: {

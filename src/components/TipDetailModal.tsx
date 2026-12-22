@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -184,7 +185,11 @@ export function TipDetailModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.sheet}>
           {/* Header */}
           <View style={styles.header}>
@@ -231,6 +236,8 @@ export function TipDetailModal({
             style={styles.scrollBody}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             {/* Active In-Use Toggle */}
             {!readOnly && tip.condition !== 'broken' && onToggleInUse && (
@@ -717,7 +724,7 @@ export function TipDetailModal({
             )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
 
       {/* Broken Reason Prompt */}
       {onMarkBroken && (

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -57,14 +59,22 @@ export function BrokenPromptModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior="padding"
+        enabled={Platform.OS !== 'web'}
+      >
         <View style={styles.card}>
           <Text style={styles.title}>Mark Tip as Broken</Text>
           <Text style={styles.subtitle}>
             Slot {slotLabel} ({tipType}) will be moved to the Broken Archive and this slot will be freed.
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
             {/* Reason dropdown */}
             <Text style={styles.label}>Reason for Breakage (Required)</Text>
             <Pressable
@@ -154,7 +164,7 @@ export function BrokenPromptModal({
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -358,11 +360,19 @@ export function PracticeScreen() {
   }, [activeRun]);
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={styles.scroll}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+      behavior="padding"
+      enabled={Platform.OS !== 'web'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 24}
     >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
       {/* Sub-navigation when not locked inside an active run */}
       {!activeRun && (
         <View style={styles.subTabBar}>
@@ -805,7 +815,8 @@ export function PracticeScreen() {
         }}
         onDelete={(runId) => deleteRun(runId)}
       />
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
